@@ -2,6 +2,7 @@ package app.volumeshutter.control;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -9,11 +10,18 @@ import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.graphics.Color;
+import android.content.res.ColorStateList;
+import android.text.InputType;
+import android.util.TypedValue;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 import androidx.core.view.ViewCompat;
@@ -22,6 +30,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_NOTIFICATIONS = 71;
@@ -33,11 +42,15 @@ public final class MainActivity extends Activity {
     private TextView updateStatus;
     private TextView releaseNotes;
     private Button updateButton;
+    private Button themeButton;
+    private Button backgroundColorButton;
+    private Button iconColorButton;
     private UpdateManager.UpdateInfo availableUpdate;
     private boolean busy;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        setTheme(AppTheme.resolve(this));
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         NotificationController.createNotificationChannel(this);
         buildScreen();
@@ -60,7 +73,7 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22), dp(26), dp(22), dp(22));
-        root.setBackgroundColor(0xFFF4F6F8);
+        root.setBackgroundColor(resolveThemeColor(android.R.attr.colorBackground, 0xFFF4F6F8));
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -105,6 +118,7 @@ public final class MainActivity extends Activity {
         settings.setTypeface(null, android.graphics.Typeface.BOLD);
         settings.setPadding(0, dp(24), 0, dp(2));
         root.addView(settings, params());
+        addSettingsControls(root);
         TextView heading = text("Обновление", 19, 0xFF17202A);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
         heading.setPadding(0, dp(28), 0, dp(6));
@@ -140,6 +154,9 @@ public final class MainActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
+        if (color == 0xFF17202A) color = resolveThemeColor(android.R.attr.textColorPrimary, color);
+        else if (color == 0xFF46515C || color == 0xFF66717D)
+            color = resolveThemeColor(android.R.attr.textColorSecondary, color);
         view.setTextColor(color);
         return view;
     }
@@ -304,6 +321,184 @@ public final class MainActivity extends Activity {
                 } else status.setText("Уведомления разрешены. Включите управление кнопкой выше.");
             } else status.setText("Разрешение не выдано. Включите уведомления в настройках Android.");
         }
+    }
+
+
+    private void addSettingsControls(LinearLayout root) {
+        CheckBox extended = new CheckBox(this);
+        extended.setText("Расширенная панель");
+        extended.setChecked(getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
+                .getBoolean(NotificationController.PREF_EXPANDED_PANEL, true));
+        extended.setOnCheckedChangeListener((button, checked) -> {
+            getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(NotificationController.PREF_EXPANDED_PANEL, checked).apply();
+            NotificationController.show(this);
+        });
+        root.addView(extended, params());
+
+        TextView extendedHint = text("Включено — медиа и уведомления. Выключено — только медиа.",
+                12, 0xFF66717D);
+        extendedHint.setPadding(dp(4), 0, 0, dp(6));
+        root.addView(extendedHint, params());
+
+        CheckBox autoStart = new CheckBox(this);
+        autoStart.setText("Автозапуск при включении");
+        autoStart.setChecked(getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
+                .getBoolean(NotificationController.PREF_AUTO_START, true));
+        autoStart.setOnCheckedChangeListener((button, checked) ->
+                getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(NotificationController.PREF_AUTO_START, checked).apply());
+        root.addView(autoStart, params());
+
+        themeButton = button(themeLabel());
+        themeButton.setOnClickListener(v -> chooseTheme());
+        root.addView(themeButton, params());
+
+        backgroundColorButton = button("");
+        backgroundColorButton.setOnClickListener(v -> choosePanelColor(true));
+        LinearLayout.LayoutParams bgParams = params();
+        bgParams.topMargin = dp(4);
+        root.addView(backgroundColorButton, bgParams);
+
+        iconColorButton = button("");
+        iconColorButton.setOnClickListener(v -> choosePanelColor(false));
+        LinearLayout.LayoutParams iconParams = params();
+        iconParams.topMargin = dp(4);
+        root.addView(iconColorButton, iconParams);
+
+        updateColorLabels();
+    }
+
+    private String themeLabel() {
+        String theme = getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
+                .getString("app_theme", "system");
+        if ("light".equals(theme)) return "Тема приложения: Светлая";
+        if ("dark".equals(theme)) return "Тема приложения: Тёмная";
+        return "Тема приложения: Системная";
+    }
+
+    private void chooseTheme() {
+        String[] labels = {"Системная", "Светлая", "Тёмная"};
+        String[] values = {"system", "light", "dark"};
+        String current = getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
+                .getString("app_theme", "system");
+        int selected = "light".equals(current) ? 1 : ("dark".equals(current) ? 2 : 0);
+        new AlertDialog.Builder(this)
+                .setTitle("Графическая тема приложения")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
+                            .putString("app_theme", values[which]).apply();
+                    dialog.dismiss();
+                    recreate();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void choosePanelColor(boolean background) {
+        String key = background ? NotificationController.PREF_NOTIFICATION_BG_COLOR
+                : NotificationController.PREF_NOTIFICATION_ICON_COLOR;
+        String customKey = background ? NotificationController.PREF_NOTIFICATION_BG_CUSTOM
+                : NotificationController.PREF_NOTIFICATION_ICON_CUSTOM;
+        boolean dark = NotificationController.isSystemDark(this);
+        int defaultColor = background
+                ? (dark ? NotificationController.DEFAULT_NOTIFICATION_BG_COLOR_DARK
+                        : NotificationController.DEFAULT_NOTIFICATION_BG_COLOR_LIGHT)
+                : (dark ? NotificationController.DEFAULT_NOTIFICATION_ICON_COLOR_DARK
+                        : NotificationController.DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
+        int current = getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
+                .getInt(key, defaultColor);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(4), dp(18), 0);
+        TextView help = text("Введи цвет #RRGGBB или выбери образец.",
+                13, 0xFF66717D);
+        content.addView(help, params());
+
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setText(colorHex(current));
+        input.setSelection(input.getText().length());
+        content.addView(input, params());
+
+        int[] palette = {
+                0xFF20242A, 0xFF30343B, 0xFF424B57, 0xFFFFFFFF,
+                0xFF1565C0, 0xFF00897B, 0xFF2E7D32, 0xFF8E24AA,
+                0xFFE65100, 0xFFC62828, 0xFFFFEB3B, 0xFF607D8B
+        };
+        for (int start = 0; start < palette.length; start += 6) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(android.view.Gravity.CENTER);
+            for (int i = start; i < Math.min(start + 6, palette.length); i++) {
+                final int chosen = palette[i];
+                Button swatch = button(" ");
+                swatch.setMinWidth(0);
+                swatch.setPadding(0, 0, 0, 0);
+                swatch.setBackgroundTintList(ColorStateList.valueOf(chosen));
+                swatch.setOnClickListener(v -> input.setText(colorHex(chosen)));
+                LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+                swatchParams.setMargins(dp(2), dp(2), dp(2), dp(2));
+                line.addView(swatch, swatchParams);
+            }
+            content.addView(line, params());
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(background ? "Фон панели" : "Цвет значков")
+                .setView(content)
+                .setNeutralButton("Авто по теме", (d, which) -> {
+                    getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(customKey, false).apply();
+                    NotificationController.show(this);
+                    updateColorLabels();
+                })
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Сохранить", null)
+                .create();
+        dialog.setOnShowListener(ignored ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                    try {
+                        int chosen = Color.parseColor(input.getText().toString().trim());
+                        getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
+                                .putInt(key, chosen).putBoolean(customKey, true).apply();
+                        NotificationController.show(this);
+                        updateColorLabels();
+                        dialog.dismiss();
+                    } catch (IllegalArgumentException error) {
+                        Toast.makeText(this, "Неверный цвет. Пример: #30343B", Toast.LENGTH_LONG).show();
+                    }
+                }));
+        dialog.show();
+    }
+
+    private void updateColorLabels() {
+        if (backgroundColorButton == null || iconColorButton == null) return;
+        android.content.SharedPreferences prefs =
+                getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE);
+        boolean customBg = prefs.getBoolean(NotificationController.PREF_NOTIFICATION_BG_CUSTOM, false);
+        boolean customIcon = prefs.getBoolean(NotificationController.PREF_NOTIFICATION_ICON_CUSTOM, false);
+        int bg = prefs.getInt(NotificationController.PREF_NOTIFICATION_BG_COLOR,
+                NotificationController.DEFAULT_NOTIFICATION_BG_COLOR_LIGHT);
+        int icon = prefs.getInt(NotificationController.PREF_NOTIFICATION_ICON_COLOR,
+                NotificationController.DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
+        backgroundColorButton.setText(customBg ? "Цвет фона: " + colorHex(bg)
+                : "Цвет фона: автоматически по системной теме");
+        iconColorButton.setText(customIcon ? "Цвет значков: " + colorHex(icon)
+                : "Цвет значков: автоматически (жёлтый в тёмной теме)");
+    }
+
+    private String colorHex(int color) {
+        return String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF);
+    }
+
+    private int resolveThemeColor(int attribute, int fallback) {
+        TypedValue value = new TypedValue();
+        if (!getTheme().resolveAttribute(attribute, value, true)) return fallback;
+        if (value.resourceId != 0) return getResources().getColor(value.resourceId);
+        return value.data;
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }

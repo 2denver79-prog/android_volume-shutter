@@ -10,25 +10,18 @@ import android.os.Build;
 public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || intent.getAction() == null) {
-            return;
-        }
-
+        if (intent == null || intent.getAction() == null) return;
         String action = intent.getAction();
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
-                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            return;
-        }
+        boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(action);
+        boolean replaced = Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
+        if (!boot && !replaced) return;
 
-        if (!NotificationController.isEnabled(context)) {
-            return;
-        }
-
+        if (boot && !context.getSharedPreferences(NotificationController.PREFS, Context.MODE_PRIVATE)
+                .getBoolean(NotificationController.PREF_AUTO_START, true)) return;
+        if (!NotificationController.isEnabled(context)) return;
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            return;
-        }
+                != PackageManager.PERMISSION_GRANTED) return;
 
         NotificationController.show(context);
     }

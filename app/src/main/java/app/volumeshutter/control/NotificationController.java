@@ -6,17 +6,37 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 
 public final class NotificationController {
     public static final String PREFS = "volume_settings";
     public static final String PREF_ENABLED = "notification_enabled";
+    public static final String PREF_EXPANDED_PANEL = "expanded_panel";
+    public static final String PREF_AUTO_START = "auto_start";
+    public static final String PREF_NOTIFICATION_BG_COLOR = "notification_bg_color";
+    public static final String PREF_NOTIFICATION_ICON_COLOR = "notification_icon_color";
+    public static final String PREF_NOTIFICATION_BG_CUSTOM = "notification_bg_custom";
+    public static final String PREF_NOTIFICATION_ICON_CUSTOM = "notification_icon_custom";
+
+    public static final int DEFAULT_NOTIFICATION_BG_COLOR_LIGHT = 0xFFF1F3F4;
+    public static final int DEFAULT_NOTIFICATION_BG_COLOR_DARK = 0xFF252A32;
+    public static final int DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT = 0xFF30343B;
+    public static final int DEFAULT_NOTIFICATION_ICON_COLOR_DARK = 0xFFFFEB3B;
+
     private static final String CHANNEL_ID = "volume_controls";
     private static final int NOTIFICATION_ID = 4107;
 
     private NotificationController() {}
+
+    public static boolean isSystemDark(Context context) {
+        int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
 
     public static boolean isEnabled(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_ENABLED, true);
@@ -34,18 +54,20 @@ public final class NotificationController {
     }
 
     public static void createNotificationChannel(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager manager = context.getSystemService(NotificationManager.class);
-            if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
-                NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                        context.getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
-                channel.setDescription(context.getString(R.string.notification_channel_description));
-                channel.setShowBadge(false);
-                channel.enableVibration(false);
-                channel.setSound(null, null);
-                manager.createNotificationChannel(channel);
-            }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel channel = manager.getNotificationChannel(CHANNEL_ID);
+        if (channel == null) {
+            channel = new NotificationChannel(CHANNEL_ID,
+                    context.getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription(context.getString(R.string.notification_channel_description));
+            channel.setShowBadge(false);
+            channel.enableVibration(false);
+            channel.setSound(null, null);
         }
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        manager.createNotificationChannel(channel);
     }
 
     public static void show(Context context) {
@@ -62,35 +84,66 @@ public final class NotificationController {
         return PendingIntent.getBroadcast(context, code, intent, flags);
     }
 
+    private static int percent(AudioManager audio, int stream) {
+        if (audio == null) return 0;
+        int max = audio.getStreamMaxVolume(stream);
+        if (max <= 0) return 0;
+        return Math.max(0, Math.min(100,
+                Math.round(audio.getStreamVolume(stream) * 100f / max)));
+    }
+
     private static Notification buildNotification(Context context) {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-        int media = audio == null ? 0 : audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int mediaMax = audio == null ? 0 : audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        int alerts = audio == null ? 0 : audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION);
-        int alertsMax = audio == null ? 0 : audio.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION);
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean expanded = prefs.getBoolean(PREF_EXPANDED_PANEL, true);
+        boolean dark = isSystemDark(context);
+
+        int background = prefs.getBoolean(PREF_NOTIFICATION_BG_CUSTOM, false)
+                ? prefs.getInt(PREF_NOTIFICATION_BG_COLOR, DEFAULT_NOTIFICATION_BG_COLOR_LIGHT)
+                : (dark ? DEFAULT_NOTIFICATION_BG_COLOR_DARK : DEFAULT_NOTIFICATION_BG_COLOR_LIGHT);
+        int icon = prefs.getBoolean(PREF_NOTIFICATION_ICON_CUSTOM, false)
+                ? prefs.getInt(PREF_NOTIFICATION_ICON_COLOR, DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT)
+                : (dark ? DEFAULT_NOTIFICATION_ICON_COLOR_DARK : DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
 
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.notification_controls);
-        view.setTextViewText(R.id.media_volume_label, "Медиа: " + media + "/" + mediaMax);
-        view.setTextViewText(R.id.media_mute, media == 0 ? "Вкл." : "Выкл.");
-        view.setTextViewText(R.id.notification_volume_label, "Уведомления: " + alerts + "/" + alertsMax);
-        view.setTextViewText(R.id.notification_mute, alerts == 0 ? "Вкл." : "Выкл.");
+        view.setInt(R.id.notification_root, "setBackgroundColor", background);
+
+        view.setTextViewText(R.id.media_volume_label, percent(audio, AudioManager.STREAM_MUSIC) + "%");
+        view.setTextColor(R.id.media_volume_label, icon);
+        view.setTextColor(R.id.media_icon, icon);
+        view.setInt(R.id.media_down, "setColorFilter", icon);
+        view.setInt(R.id.media_up, "setColorFilter", icon);
         view.setOnClickPendingIntent(R.id.media_down, action(context, VolumeActionReceiver.ACTION_MEDIA_DOWN, 1));
-        view.setOnClickPendingIntent(R.id.media_mute, action(context, VolumeActionReceiver.ACTION_MEDIA_MUTE, 2));
-        view.setOnClickPendingIntent(R.id.media_up, action(context, VolumeActionReceiver.ACTION_MEDIA_UP, 3));
-        view.setOnClickPendingIntent(R.id.notification_down, action(context, VolumeActionReceiver.ACTION_NOTIFICATIONS_DOWN, 4));
-        view.setOnClickPendingIntent(R.id.notification_mute, action(context, VolumeActionReceiver.ACTION_NOTIFICATIONS_MUTE, 5));
-        view.setOnClickPendingIntent(R.id.notification_up, action(context, VolumeActionReceiver.ACTION_NOTIFICATIONS_UP, 6));
+        view.setOnClickPendingIntent(R.id.media_up, action(context, VolumeActionReceiver.ACTION_MEDIA_UP, 2));
+
+        if (expanded) {
+            view.setViewVisibility(R.id.notifications_row, View.VISIBLE);
+            view.setTextViewText(R.id.notification_volume_label,
+                    percent(audio, AudioManager.STREAM_NOTIFICATION) + "%");
+            view.setTextColor(R.id.notification_volume_label, icon);
+            view.setInt(R.id.notification_icon, "setColorFilter", icon);
+            view.setInt(R.id.notification_down, "setColorFilter", icon);
+            view.setInt(R.id.notification_up, "setColorFilter", icon);
+            view.setOnClickPendingIntent(R.id.notification_down,
+                    action(context, VolumeActionReceiver.ACTION_NOTIFICATIONS_DOWN, 3));
+            view.setOnClickPendingIntent(R.id.notification_up,
+                    action(context, VolumeActionReceiver.ACTION_NOTIFICATIONS_UP, 4));
+        } else {
+            view.setViewVisibility(R.id.notifications_row, View.GONE);
+        }
 
         Intent open = new Intent(context, MainActivity.class);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent openApp = PendingIntent.getActivity(context, 7, open, flags);
+
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_ID)
                 : new Notification.Builder(context).setPriority(Notification.PRIORITY_LOW);
+
         return builder.setSmallIcon(R.drawable.ic_volume_notification)
-                .setContentTitle("Громкость")
-                .setContentText("Управление громкостью мультимедиа и уведомлений")
+                .setContentTitle("Громкость в шторке")
+                .setContentText("Мультимедиа" + (expanded ? " и уведомления" : ""))
                 .setCustomContentView(view)
                 .setCustomBigContentView(view)
                 .setStyle(new Notification.DecoratedCustomViewStyle())
@@ -100,7 +153,7 @@ public final class NotificationController {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_STATUS)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .build();
     }
 }

@@ -1,122 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notification_root"
     android:layout_width="match_parent"
-    android:layout_height="104dp"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:paddingStart="10dp"
-    android:paddingEnd="10dp"
-    android:background="#30343B">
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:background="#FFF1F3F4">
 
     <LinearLayout
+        android:id="@+id/media_row"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/media_icon"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="𝄞"
+            android:textColor="#FF30343B"
+            android:textSize="29sp"
+            android:contentDescription="Мультимедиа" />
+
+        <ImageView
+            android:id="@+id/media_down"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:src="@drawable/ic_speaker_minus"
+            android:contentDescription="Уменьшить громкость мультимедиа"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <ImageView
+            android:id="@+id/media_up"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:src="@drawable/ic_speaker_plus"
+            android:contentDescription="Увеличить громкость мультимедиа"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/media_volume_label"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="Медиа: 7/15"
-            android:textColor="#FFFFFFFF"
-            android:textSize="13sp"
-            android:paddingStart="4dp"
-            android:paddingEnd="6dp" />
-
-        <TextView
-            android:id="@+id/media_down"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_notification_button"
-            android:gravity="center"
-            android:text="−"
-            android:textColor="#FFFFFFFF"
-            android:textSize="23sp"
-            android:contentDescription="Уменьшить громкость мультимедиа" />
-
-        <TextView
-            android:id="@+id/media_mute"
             android:layout_width="54dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_notification_button"
+            android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Выкл."
-            android:textColor="#FFFFFFFF"
-            android:textSize="11sp"
-            android:contentDescription="Включить или выключить звук мультимедиа" />
-
-        <TextView
-            android:id="@+id/media_up"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_notification_button"
-            android:gravity="center"
-            android:text="+"
-            android:textColor="#FFFFFFFF"
-            android:textSize="23sp"
-            android:contentDescription="Увеличить громкость мультимедиа" />
+            android:text="0%"
+            android:textColor="#FF30343B"
+            android:textStyle="bold"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/notifications_row"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/notification_volume_label"
+        <ImageView
+            android:id="@+id/notification_icon"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:text="Уведомления: 4/7"
-            android:textColor="#FFFFFFFF"
-            android:textSize="13sp"
-            android:paddingStart="4dp"
-            android:paddingEnd="6dp" />
+            android:padding="11dp"
+            android:src="@drawable/ic_bell"
+            android:contentDescription="Уведомления" />
 
-        <TextView
+        <ImageView
             android:id="@+id/notification_down"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_notification_button"
-            android:gravity="center"
-            android:text="−"
-            android:textColor="#FFFFFFFF"
-            android:textSize="23sp"
-            android:contentDescription="Уменьшить громкость уведомлений" />
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:src="@drawable/ic_speaker_minus"
+            android:contentDescription="Уменьшить громкость уведомлений"
+            android:clickable="true"
+            android:focusable="true" />
 
-        <TextView
-            android:id="@+id/notification_mute"
-            android:layout_width="54dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_notification_button"
-            android:gravity="center"
-            android:text="Выкл."
-            android:textColor="#FFFFFFFF"
-            android:textSize="11sp"
-            android:contentDescription="Включить или выключить звук уведомлений" />
-
-        <TextView
+        <ImageView
             android:id="@+id/notification_up"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_notification_button"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:src="@drawable/ic_speaker_plus"
+            android:contentDescription="Увеличить громкость уведомлений"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/notification_volume_label"
+            android:layout_width="54dp"
+            android:layout_height="match_parent"
             android:gravity="center"
-            android:text="+"
-            android:textColor="#FFFFFFFF"
-            android:textSize="23sp"
-            android:contentDescription="Увеличить громкость уведомлений" />
+            android:text="0%"
+            android:textColor="#FF30343B"
+            android:textStyle="bold"
+            android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>
