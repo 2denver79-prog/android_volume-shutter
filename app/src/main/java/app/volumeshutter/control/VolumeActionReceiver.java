@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.media.AudioManager;
 
 public final class VolumeActionReceiver extends BroadcastReceiver {
+    public static final String ACTION_MEDIA_TOGGLE_MUTE = "app.volumeshutter.control.MEDIA_TOGGLE_MUTE";
     public static final String ACTION_MEDIA_UP = "app.volumeshutter.control.MEDIA_UP";
     public static final String ACTION_MEDIA_DOWN = "app.volumeshutter.control.MEDIA_DOWN";
     public static final String ACTION_NOTIFICATIONS_UP = "app.volumeshutter.control.NOTIFICATIONS_UP";
@@ -18,7 +19,9 @@ public final class VolumeActionReceiver extends BroadcastReceiver {
         if (audio == null) return;
         String action = intent.getAction();
 
-        if (ACTION_MEDIA_UP.equals(action)) {
+        if (ACTION_MEDIA_TOGGLE_MUTE.equals(action)) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+        } else if (ACTION_MEDIA_UP.equals(action)) {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0);
         } else if (ACTION_MEDIA_DOWN.equals(action)) {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0);
