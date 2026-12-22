@@ -108,9 +108,16 @@ public final class NotificationController {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.notification_controls);
         view.setInt(R.id.notification_root, "setBackgroundColor", background);
 
+        boolean mediaMuted = audio != null && audio.isStreamMute(AudioManager.STREAM_MUSIC);
         view.setTextViewText(R.id.media_volume_label, percent(audio, AudioManager.STREAM_MUSIC) + "%");
         view.setTextColor(R.id.media_volume_label, icon);
-        view.setTextColor(R.id.media_icon, icon);
+        view.setImageViewResource(R.id.media_icon,
+                mediaMuted ? R.drawable.ic_treble_clef_muted : R.drawable.ic_treble_clef);
+        view.setInt(R.id.media_icon, "setColorFilter", icon);
+        view.setContentDescription(R.id.media_icon,
+                mediaMuted ? "Включить звук мультимедиа" : "Отключить звук мультимедиа");
+        view.setOnClickPendingIntent(R.id.media_icon,
+                action(context, VolumeActionReceiver.ACTION_MEDIA_TOGGLE_MUTE, 5));
         view.setInt(R.id.media_down, "setColorFilter", icon);
         view.setInt(R.id.media_up, "setColorFilter", icon);
         view.setOnClickPendingIntent(R.id.media_down, action(context, VolumeActionReceiver.ACTION_MEDIA_DOWN, 1));
