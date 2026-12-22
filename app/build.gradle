@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application'
+}
+
+def appVersionName = (project.findProperty('appVersionName') ?: '1.0').toString()
+if (!(appVersionName ==~ /[1-9][0-9]*\\.(0|[1-9]|[1-9][0-9])/)) {
+    throw new GradleException('appVersionName must use MAJOR.MINOR (for example 1.0, 1.99 or 2.0), got: ' + appVersionName)
+}
+def versionParts = appVersionName.tokenize('.')
+def majorVersion = versionParts[0].toInteger()
+def minorVersion = versionParts[1].toInteger()
+def appVersionCode = majorVersion * 100 + minorVersion
+if (appVersionCode <= 0 || appVersionCode > 2100000000) {
+    throw new GradleException('Calculated Android versionCode is outside the allowed range')
+}
+
+def signingStorePath = System.getenv('ANDROID_SIGNING_KEYSTORE_PATH')
+def signingStorePassword = System.getenv('ANDROID_SIGNING_KEYSTORE_PASSWORD')
+def signingKeyAlias = System.getenv('ANDROID_SIGNING_KEY_ALIAS')
+def signingKeyPassword = System.getenv('ANDROID_SIGNING_KEY_PASSWORD')
+def releaseSigningConfigured = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
+        .every { it != null && !it.trim().isEmpty() }
+
+android {
+    namespace 'app.volumeshutter.control'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.volumeshutter.control'
+        minSdk 24
+        targetSdk 35
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            release {
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+}

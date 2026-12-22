@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Громкость в шторке</string>
+    <string name="notification_channel_name">Управление громкостью</string>
+    <string name="notification_channel_description">Кнопки регулировки громкости мультимедиа и уведомлений</string>
+</resources>
