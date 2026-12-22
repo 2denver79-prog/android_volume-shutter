@@ -75,6 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Выпуск $RELEASE_TAG уже существует. Повторная публикация запрещена." >&2
             exit 1
