@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Номер стабильной версии (например, 1.0)'
+        required: true
+        type: string
+        default: '1.0'
 
 permissions:
   contents: read
@@ -27,14 +34,21 @@ jobs:
       - name: Проверить номер версии
         id: version
         shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$REQUESTED_VERSION"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
           if [[ ! "$VERSION" =~ ^([1-9][0-9]*)\.(0|[1-9]|[1-9][0-9])$ ]]; then
-            echo "Неверная версия: $GITHUB_REF_NAME. Допустимо: v1.0 ... v1.99, v2.0 ..." >&2
+            echo "Неверная версия: $VERSION. Допустимо: 1.0 ... 1.99, 2.0 ..." >&2
             exit 1
           fi
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
       - name: Проверить наличие постоянного ключа подписи
         shell: bash
         run: |
@@ -83,10 +97,11 @@ jobs:
       - name: Опубликовать установочный APK
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             release-output/VolumeShutter.apk#VolumeShutter.apk \
             release-output/SHA256SUMS.txt#SHA256SUMS.txt \
-            --verify-tag \
-            --title "Громкость в шторке $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "Громкость в шторке $RELEASE_TAG" \
             --generate-notes
