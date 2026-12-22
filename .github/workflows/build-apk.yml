@@ -1,4 +1,4 @@
-name: Сборка стабильного APK
+name: Публикация стабильного APK
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release:
-    name: Собрать и опубликовать версию для установки
+    name: Сборка и публикация установочной версии
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^([1-9][0-9]*)\.(0|[1-9][0-9]?)$ ]]; then
+          if [[ ! "$VERSION" =~ ^([1-9][0-9]*)\.(0|[1-9]|[1-9][0-9])$ ]]; then
             echo "Неверная версия: $GITHUB_REF_NAME. Допустимо: v1.0 ... v1.99, v2.0 ..." >&2
             exit 1
           fi
@@ -59,13 +59,14 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-provider: basic
-      - name: Подготовить ключ подписи из защищённого секрета
+      - name: Подготовить ключ подписи
         shell: bash
         run: |
           set -euo pipefail
           KEYSTORE="$RUNNER_TEMP/volume-shutter-release.jks"
           printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
+          test -s "$KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
       - name: Собрать подписанный APK
         run: gradle --no-daemon -PappVersionName="${{ steps.version.outputs.value }}" :app:assembleRelease
@@ -79,7 +80,7 @@ jobs:
           mkdir -p release-output
           cp "$APK" release-output/VolumeShutter.apk
           (cd release-output && sha256sum VolumeShutter.apk > SHA256SUMS.txt)
-      - name: Опубликовать единственный установочный APK
+      - name: Опубликовать установочный APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
