@@ -2,18 +2,24 @@ name: Публикация стабильного APK
 
 on:
   push:
-    tags:
-      - 'v[0-9]*.[0-9]*'
+    branches:
+      - main
+    paths:
+      - '.release-version'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Номер стабильной версии (например, 1.0)'
+        description: 'Номер стабильной версии (например, 1.1)'
         required: true
         type: string
-        default: '1.0'
+        default: '1.1'
 
 permissions:
   contents: read
+
+concurrency:
+  group: volume-shutter-stable-release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -22,26 +28,26 @@ jobs:
     permissions:
       contents: write
     env:
-      ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-      ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
-      ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-      ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+      ANDROID_SIGNING_KEYSTORE_BASE64: \${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+      ANDROID_SIGNING_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+      ANDROID_SIGNING_KEY_ALIAS: \${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+      ANDROID_SIGNING_KEY_PASSWORD: \${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
     steps:
       - name: Получить исходный код
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Проверить номер версии
+      - name: Определить и проверить номер версии
         id: version
         shell: bash
         env:
-          REQUESTED_VERSION: ${{ inputs.version }}
+          REQUESTED_VERSION: \${{ inputs.version }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             VERSION="$REQUESTED_VERSION"
           else
-            VERSION="${GITHUB_REF_NAME#v}"
+            VERSION="$(tr -d '\r\n' < .release-version)"
           fi
           if [[ ! "$VERSION" =~ ^([1-9][0-9]*)\.(0|[1-9]|[1-9][0-9])$ ]]; then
             echo "Неверная версия: $VERSION. Допустимо: 1.0 ... 1.99, 2.0 ..." >&2
@@ -54,11 +60,20 @@ jobs:
         run: |
           set -euo pipefail
           for name in ANDROID_SIGNING_KEYSTORE_BASE64 ANDROID_SIGNING_KEYSTORE_PASSWORD ANDROID_SIGNING_KEY_ALIAS ANDROID_SIGNING_KEY_PASSWORD; do
-            if [ -z "${!name:-}" ]; then
+            if [ -z "\${!name:-}" ]; then
               echo "Не настроен Actions Secret: $name. См. docs/SIGNING_RU.md" >&2
               exit 1
             fi
           done
+      - name: Проверить, что версия ещё не опубликована
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Выпуск $RELEASE_TAG уже существует. Повторная публикация запрещена." >&2
+            exit 1
+          fi
       - name: Установить Java 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -83,7 +98,7 @@ jobs:
           test -s "$KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
       - name: Собрать подписанный APK
-        run: gradle --no-daemon -PappVersionName="${{ steps.version.outputs.value }}" :app:assembleRelease
+        run: gradle --no-daemon -PappVersionName="\${{ steps.version.outputs.value }}" :app:assembleRelease
       - name: Проверить подпись и SHA-256
         shell: bash
         run: |
@@ -96,8 +111,8 @@ jobs:
           (cd release-output && sha256sum VolumeShutter.apk > SHA256SUMS.txt)
       - name: Опубликовать установочный APK
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.version.outputs.tag }}
         run: |
           gh release create "$RELEASE_TAG" \
             release-output/VolumeShutter.apk#VolumeShutter.apk \
