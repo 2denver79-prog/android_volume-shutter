@@ -449,7 +449,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(background ? "Фон панели" : "Цвет значков")
                 .setView(content)
-                .setNeutralButton("Авто по теме", (d, which) -> {
+                .setNeutralButton(background ? "Системный фон уведомления" : "Авто по теме", (d, which) -> {
                     getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
                             .putBoolean(customKey, false).apply();
                     NotificationController.show(this);
@@ -485,7 +485,7 @@ public final class MainActivity extends Activity {
         int icon = prefs.getInt(NotificationController.PREF_NOTIFICATION_ICON_COLOR,
                 NotificationController.DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
         backgroundColorButton.setText(customBg ? "Цвет фона: " + colorHex(bg)
-                : "Цвет фона: автоматически по системной теме");
+                : "Цвет фона: как у системного уведомления");
         iconColorButton.setText(customIcon ? "Цвет значков: " + colorHex(icon)
                 : "Цвет значков: автоматически (жёлтый в тёмной теме)");
     }
