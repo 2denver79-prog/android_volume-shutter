@@ -92,6 +92,24 @@ public final class NotificationController {
                 Math.round(audio.getStreamVolume(stream) * 100f / max)));
     }
 
+    private static void configureMediaRow(Context context, RemoteViews view, int mediaIcon,
+                                           boolean mediaMuted, int mediaPercent, int iconColor) {
+        view.setTextViewText(R.id.media_volume_label, mediaPercent + "%");
+        view.setTextColor(R.id.media_volume_label, iconColor);
+        view.setImageViewResource(R.id.media_icon, mediaIcon);
+        view.setInt(R.id.media_icon, "setColorFilter", iconColor);
+        view.setContentDescription(R.id.media_icon,
+                mediaMuted ? "Включить звук мультимедиа" : "Отключить звук мультимедиа");
+        view.setOnClickPendingIntent(R.id.media_icon,
+                action(context, VolumeActionReceiver.ACTION_MEDIA_TOGGLE_MUTE, 5));
+        view.setInt(R.id.media_down, "setColorFilter", iconColor);
+        view.setInt(R.id.media_up, "setColorFilter", iconColor);
+        view.setOnClickPendingIntent(R.id.media_down,
+                action(context, VolumeActionReceiver.ACTION_MEDIA_DOWN, 1));
+        view.setOnClickPendingIntent(R.id.media_up,
+                action(context, VolumeActionReceiver.ACTION_MEDIA_UP, 2));
+    }
+
     private static Notification buildNotification(Context context) {
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -105,29 +123,24 @@ public final class NotificationController {
                 : (dark ? DEFAULT_NOTIFICATION_ICON_COLOR_DARK : DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
 
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.notification_controls);
+        RemoteViews compactView = new RemoteViews(context.getPackageName(), R.layout.notification_controls);
         if (customBackground) {
             view.setInt(R.id.notification_root, "setBackgroundColor", background);
+            compactView.setInt(R.id.notification_root, "setBackgroundColor", background);
         }
 
         boolean mediaMuted = audio != null && audio.isStreamMute(AudioManager.STREAM_MUSIC);
-        view.setTextViewText(R.id.media_volume_label, percent(audio, AudioManager.STREAM_MUSIC) + "%");
-        view.setTextColor(R.id.media_volume_label, icon);
-        view.setImageViewResource(R.id.media_icon,
-                mediaMuted ? R.drawable.ic_treble_clef_muted : R.drawable.ic_treble_clef);
-        view.setInt(R.id.media_icon, "setColorFilter", icon);
-        view.setContentDescription(R.id.media_icon,
-                mediaMuted ? "Включить звук мультимедиа" : "Отключить звук мультимедиа");
-        view.setOnClickPendingIntent(R.id.media_icon,
-                action(context, VolumeActionReceiver.ACTION_MEDIA_TOGGLE_MUTE, 5));
-        view.setInt(R.id.media_down, "setColorFilter", icon);
-        view.setInt(R.id.media_up, "setColorFilter", icon);
-        view.setOnClickPendingIntent(R.id.media_down, action(context, VolumeActionReceiver.ACTION_MEDIA_DOWN, 1));
-        view.setOnClickPendingIntent(R.id.media_up, action(context, VolumeActionReceiver.ACTION_MEDIA_UP, 2));
+        int mediaIcon = mediaMuted ? R.drawable.ic_treble_clef_muted : R.drawable.ic_treble_clef;
+        int mediaPercent = percent(audio, AudioManager.STREAM_MUSIC);
+        int notificationPercent = percent(audio, AudioManager.STREAM_NOTIFICATION);
+
+        configureMediaRow(context, view, mediaIcon, mediaMuted, mediaPercent, icon);
+        configureMediaRow(context, compactView, mediaIcon, mediaMuted, mediaPercent, icon);
+        compactView.setViewVisibility(R.id.notifications_row, View.GONE);
 
         if (expanded) {
             view.setViewVisibility(R.id.notifications_row, View.VISIBLE);
-            view.setTextViewText(R.id.notification_volume_label,
-                    percent(audio, AudioManager.STREAM_NOTIFICATION) + "%");
+            view.setTextViewText(R.id.notification_volume_label, notificationPercent + "%");
             view.setTextColor(R.id.notification_volume_label, icon);
             view.setInt(R.id.notification_icon, "setColorFilter", icon);
             view.setInt(R.id.notification_down, "setColorFilter", icon);
@@ -152,7 +165,7 @@ public final class NotificationController {
         return builder.setSmallIcon(R.drawable.ic_volume_notification)
                 .setContentTitle("Громкость в шторке")
                 .setContentText("Мультимедиа" + (expanded ? " и уведомления" : ""))
-                .setCustomContentView(view)
+                .setCustomContentView(compactView)
                 .setCustomBigContentView(view)
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setContentIntent(openApp)
