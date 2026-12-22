@@ -4,117 +4,28 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingStart="0dp"
-    android:paddingEnd="0dp"
-    android:paddingTop="0dp"
-    android:paddingBottom="0dp"
-    android:background="#FFF1F3F4">
-
+    android:padding="0dp"
+    android:background="@android:color/transparent">
     <LinearLayout
         android:id="@+id/media_row"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="42dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
-
-        <ImageView
-            android:id="@+id/media_icon"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_treble_clef"
-            android:contentDescription="Отключить или включить звук мультимедиа"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <ImageView
-            android:id="@+id/media_down"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_speaker_minus"
-            android:contentDescription="Уменьшить громкость мультимедиа"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <ImageView
-            android:id="@+id/media_up"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_speaker_plus"
-            android:contentDescription="Увеличить громкость мультимедиа"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/media_volume_label"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="0%"
-            android:textColor="#FF30343B"
-            android:textStyle="bold"
-            android:textSize="15sp" />
+        <ImageView android:id="@+id/media_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_treble_clef" android:contentDescription="Отключить или включить звук мультимедиа" android:clickable="true" android:focusable="true"/>
+        <ImageView android:id="@+id/media_down" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_speaker_minus" android:contentDescription="Уменьшить громкость мультимедиа" android:clickable="true" android:focusable="true"/>
+        <ImageView android:id="@+id/media_up" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_speaker_plus" android:contentDescription="Увеличить громкость мультимедиа" android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/media_volume_label" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:includeFontPadding="false" android:text="0%" android:textColor="#FF30343B" android:textStyle="bold" android:textSize="20sp"/>
     </LinearLayout>
-
     <LinearLayout
         android:id="@+id/notifications_row"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="42dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
-
-        <ImageView
-            android:id="@+id/notification_icon"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_bell"
-            android:contentDescription="Уведомления" />
-
-        <ImageView
-            android:id="@+id/notification_down"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_speaker_minus"
-            android:contentDescription="Уменьшить громкость уведомлений"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <ImageView
-            android:id="@+id/notification_up"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_speaker_plus"
-            android:contentDescription="Увеличить громкость уведомлений"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/notification_volume_label"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="0%"
-            android:textColor="#FF30343B"
-            android:textStyle="bold"
-            android:textSize="15sp" />
+        <ImageView android:id="@+id/notification_icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_bell" android:contentDescription="Уведомления"/>
+        <ImageView android:id="@+id/notification_down" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_speaker_minus" android:contentDescription="Уменьшить громкость уведомлений" android:clickable="true" android:focusable="true"/>
+        <ImageView android:id="@+id/notification_up" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:scaleType="fitCenter" android:src="@drawable/ic_speaker_plus" android:contentDescription="Увеличить громкость уведомлений" android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/notification_volume_label" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:includeFontPadding="false" android:text="0%" android:textColor="#FF30343B" android:textStyle="bold" android:textSize="20sp"/>
     </LinearLayout>
 </LinearLayout>
