@@ -98,15 +98,16 @@ public final class NotificationController {
         boolean expanded = prefs.getBoolean(PREF_EXPANDED_PANEL, true);
         boolean dark = isSystemDark(context);
 
-        int background = prefs.getBoolean(PREF_NOTIFICATION_BG_CUSTOM, false)
-                ? prefs.getInt(PREF_NOTIFICATION_BG_COLOR, DEFAULT_NOTIFICATION_BG_COLOR_LIGHT)
-                : (dark ? DEFAULT_NOTIFICATION_BG_COLOR_DARK : DEFAULT_NOTIFICATION_BG_COLOR_LIGHT);
+        boolean customBackground = prefs.getBoolean(PREF_NOTIFICATION_BG_CUSTOM, false);
+        int background = prefs.getInt(PREF_NOTIFICATION_BG_COLOR, DEFAULT_NOTIFICATION_BG_COLOR_LIGHT);
         int icon = prefs.getBoolean(PREF_NOTIFICATION_ICON_CUSTOM, false)
                 ? prefs.getInt(PREF_NOTIFICATION_ICON_COLOR, DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT)
                 : (dark ? DEFAULT_NOTIFICATION_ICON_COLOR_DARK : DEFAULT_NOTIFICATION_ICON_COLOR_LIGHT);
 
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.notification_controls);
-        view.setInt(R.id.notification_root, "setBackgroundColor", background);
+        if (customBackground) {
+            view.setInt(R.id.notification_root, "setBackgroundColor", background);
+        }
 
         boolean mediaMuted = audio != null && audio.isStreamMute(AudioManager.STREAM_MUSIC);
         view.setTextViewText(R.id.media_volume_label, percent(audio, AudioManager.STREAM_MUSIC) + "%");
