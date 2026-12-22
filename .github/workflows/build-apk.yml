@@ -17,7 +17,7 @@ on:
         description: 'Номер стабильной версии (например, 1.1)'
         required: true
         type: string
-        default: '1.1'
+        default: '1.3'
 
 permissions:
   contents: read
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           for name in ANDROID_SIGNING_KEYSTORE_BASE64 ANDROID_SIGNING_KEYSTORE_PASSWORD ANDROID_SIGNING_KEY_ALIAS ANDROID_SIGNING_KEY_PASSWORD; do
-            if [ -z "\${!name:-}" ]; then
+            if [ -z "${!name:-}" ]; then
               echo "Не настроен Actions Secret: $name. См. docs/SIGNING_RU.md" >&2
               exit 1
             fi
@@ -98,9 +98,10 @@ jobs:
         run: |
           set -euo pipefail
           KEYSTORE="$RUNNER_TEMP/volume-shutter-release.jks"
-          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
           test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias "$ANDROID_SIGNING_KEY_ALIAS" >/dev/null
           echo "ANDROID_SIGNING_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
       - name: Собрать подписанный APK
         run: gradle --no-daemon -PappVersionName="${{ steps.version.outputs.value }}" :app:assembleRelease
@@ -111,6 +112,14 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          EXPECTED_CERT_SHA256="D0AAB680AE80ECF0678F11365A12BB026EEFD18C6A2F33D93C93C167877D8E3C"
+          ACTUAL_CERT_SHA256="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "APK подписан не тем постоянным ключом. Публикация отменена." >&2
+            exit 1
+          fi
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          grep -Fq "package: name='app.volumeshutter.control' versionCode='103' versionName='1.3'" <<< "$BADGING"
           mkdir -p release-output
           cp "$APK" release-output/VolumeShutter.apk
           (cd release-output && sha256sum VolumeShutter.apk > SHA256SUMS.txt)
