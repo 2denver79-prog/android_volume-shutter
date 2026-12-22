@@ -17,7 +17,7 @@ on:
         description: 'Номер стабильной версии (например, 1.1)'
         required: true
         type: string
-        default: '1.3'
+        default: '1.4'
 
 permissions:
   contents: read
@@ -120,7 +120,7 @@ jobs:
             exit 1
           fi
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -Fq "package: name='app.volumeshutter.control' versionCode='103' versionName='1.3'" <<< "$BADGING"
+          grep -Fq "package: name='app.volumeshutter.control' versionCode='104' versionName='1.4'" <<< "$BADGING"
           mkdir -p release-output
           cp "$APK" release-output/VolumeShutter.apk
           (cd release-output && sha256sum VolumeShutter.apk > SHA256SUMS.txt)
