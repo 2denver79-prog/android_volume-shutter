@@ -17,7 +17,7 @@ on:
         description: 'Номер стабильной версии (например, 1.1)'
         required: true
         type: string
-        default: '1.7'
+        default: '1.8'
 
 permissions:
   contents: read
@@ -58,7 +58,11 @@ jobs:
             echo "Неверная версия: $VERSION. Допустимо: 1.0 ... 1.99, 2.0 ..." >&2
             exit 1
           fi
+          MAJOR="${VERSION%%.*}"
+          MINOR="${VERSION#*.}"
+          VERSION_CODE=$((MAJOR * 100 + MINOR))
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
       - name: Проверить наличие постоянного ключа подписи
         shell: bash
@@ -120,7 +124,7 @@ jobs:
             exit 1
           fi
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -Fq "package: name='app.volumeshutter.control' versionCode='107' versionName='1.7'" <<< "$BADGING"
+          grep -Fq "package: name='app.volumeshutter.control' versionCode='${{ steps.version.outputs.code }}' versionName='${{ steps.version.outputs.value }}'" <<< "$BADGING"
           mkdir -p release-output
           cp "$APK" release-output/VolumeShutter.apk
           (cd release-output && sha256sum VolumeShutter.apk > SHA256SUMS.txt)
