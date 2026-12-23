@@ -104,11 +104,12 @@ public final class NotificationController {
         view.setTextViewText(R.id.media_volume_label, mediaPercent + "%");
         view.setTextColor(R.id.media_volume_label, iconColor);
         view.setOnClickPendingIntent(R.id.media_volume_label, openApp(context));
-        view.setImageViewResource(R.id.media_icon, mediaIcon);
+        view.setImageViewResource(R.id.media_icon, R.drawable.ic_treble_clef);
         view.setInt(R.id.media_icon, "setColorFilter", iconColor);
-        view.setContentDescription(R.id.media_icon,
+        view.setViewVisibility(R.id.media_mute_slash, mediaMuted ? View.VISIBLE : View.GONE);
+        view.setContentDescription(R.id.media_icon_container,
                 mediaMuted ? "Включить звук мультимедиа" : "Отключить звук мультимедиа");
-        view.setOnClickPendingIntent(R.id.media_icon,
+        view.setOnClickPendingIntent(R.id.media_icon_container,
                 action(context, VolumeActionReceiver.ACTION_MEDIA_TOGGLE_MUTE, 5));
         view.setInt(R.id.media_down, "setColorFilter", iconColor);
         view.setInt(R.id.media_up, "setColorFilter", iconColor);
