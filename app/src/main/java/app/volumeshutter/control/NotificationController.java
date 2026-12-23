@@ -77,6 +77,13 @@ public final class NotificationController {
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification(context));
     }
 
+    private static PendingIntent openApp(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(context, 7, intent, flags);
+    }
+
     private static PendingIntent action(Context context, String action, int code) {
         Intent intent = new Intent(context, VolumeActionReceiver.class).setAction(action);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -96,6 +103,7 @@ public final class NotificationController {
                                            boolean mediaMuted, int mediaPercent, int iconColor) {
         view.setTextViewText(R.id.media_volume_label, mediaPercent + "%");
         view.setTextColor(R.id.media_volume_label, iconColor);
+        view.setOnClickPendingIntent(R.id.media_volume_label, openApp(context));
         view.setImageViewResource(R.id.media_icon, mediaIcon);
         view.setInt(R.id.media_icon, "setColorFilter", iconColor);
         view.setContentDescription(R.id.media_icon,
@@ -142,6 +150,7 @@ public final class NotificationController {
             view.setViewVisibility(R.id.notifications_row, View.VISIBLE);
             view.setTextViewText(R.id.notification_volume_label, notificationPercent + "%");
             view.setTextColor(R.id.notification_volume_label, icon);
+            view.setOnClickPendingIntent(R.id.notification_volume_label, openApp(context));
             view.setInt(R.id.notification_icon, "setColorFilter", icon);
             view.setInt(R.id.notification_down, "setColorFilter", icon);
             view.setInt(R.id.notification_up, "setColorFilter", icon);
@@ -153,11 +162,6 @@ public final class NotificationController {
             view.setViewVisibility(R.id.notifications_row, View.GONE);
         }
 
-        Intent open = new Intent(context, MainActivity.class);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent openApp = PendingIntent.getActivity(context, 7, open, flags);
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_ID)
                 : new Notification.Builder(context).setPriority(Notification.PRIORITY_LOW);
@@ -168,7 +172,6 @@ public final class NotificationController {
                 .setCustomContentView(compactView)
                 .setCustomBigContentView(view)
                 .setStyle(new Notification.DecoratedCustomViewStyle())
-                .setContentIntent(openApp)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setOnlyAlertOnce(true)
