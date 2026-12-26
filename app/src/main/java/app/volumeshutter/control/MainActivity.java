@@ -3,10 +3,13 @@ package app.volumeshutter.control;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.StatusBarManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +17,7 @@ import android.graphics.Color;
 import android.content.res.ColorStateList;
 import android.text.InputType;
 import android.util.TypedValue;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -42,6 +46,9 @@ public final class MainActivity extends Activity {
     private TextView updateStatus;
     private TextView releaseNotes;
     private Button updateButton;
+    private Button controlModeButton;
+    private Button addTileButton;
+    private TextView tileHint;
     private Button themeButton;
     private Button backgroundColorButton;
     private Button iconColorButton;
@@ -54,13 +61,13 @@ public final class MainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         NotificationController.createNotificationChannel(this);
         buildScreen();
-        if (!hasNotificationPermission()) {
-            status.setText("Разрешите уведомления, чтобы кнопки появились в шторке.");
+        refreshStatusText();
+        if (NotificationController.usesNotification(this) && !hasNotificationPermission()) {
             requestNotificationPermission();
-        } else if (NotificationController.isEnabled(this)) {
-            NotificationController.show(this);
-            status.setText("Управление включено. Откройте верхнюю шторку.");
-        } else status.setText("Управление выключено.");
+        } else {
+            NotificationController.syncNotification(this);
+            NotificationController.requestTileUpdate(this);
+        }
     }
 
     @Override protected void onResume() {
@@ -93,14 +100,15 @@ public final class MainActivity extends Activity {
         status.setPadding(0, 0, 0, dp(12));
         root.addView(status, params());
 
-        Button enable = button("Включить управление в шторке");
+        Button enable = button("Включить управление");
         enable.setOnClickListener(v -> {
-            if (hasNotificationPermission()) {
+            if (NotificationController.usesNotification(this) && !hasNotificationPermission()) {
                 NotificationController.enable(this);
-                status.setText("Управление включено. Откройте верхнюю шторку.");
-            } else {
-                status.setText("Нужно разрешить уведомления.");
+                refreshStatusText();
                 requestNotificationPermission();
+            } else {
+                NotificationController.enable(this);
+                refreshStatusText();
             }
         });
         root.addView(enable, params());
@@ -108,7 +116,7 @@ public final class MainActivity extends Activity {
         Button disable = button("Отключить управление");
         disable.setOnClickListener(v -> {
             NotificationController.disable(this);
-            status.setText("Управление выключено.");
+            refreshStatusText();
         });
         LinearLayout.LayoutParams disableParams = params();
         disableParams.topMargin = dp(6);
@@ -315,16 +323,55 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQUEST_NOTIFICATIONS && status != null) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-                if (NotificationController.isEnabled(this)) {
-                    NotificationController.show(this);
-                    status.setText("Управление включено. Откройте верхнюю шторку.");
-                } else status.setText("Уведомления разрешены. Включите управление кнопкой выше.");
-            } else status.setText("Разрешение не выдано. Включите уведомления в настройках Android.");
+                NotificationController.syncNotification(this);
+                refreshStatusText();
+            } else {
+                status.setText("Разрешение не выдано. Включите уведомления в настройках Android.");
+            }
         }
     }
 
+    private void refreshStatusText() {
+        if (status == null) return;
+        if (!NotificationController.isEnabled(this)) {
+            status.setText("Управление выключено.");
+            return;
+        }
+        String mode = NotificationController.getControlMode(this);
+        if (NotificationController.MODE_TILE.equals(mode)) {
+            status.setText("Включён режим плитки быстрых настроек (без постоянного уведомления).");
+        } else if (NotificationController.MODE_BOTH.equals(mode)) {
+            if (!hasNotificationPermission()) {
+                status.setText("Плитка активна. Разрешите уведомления, чтобы показать и панель в шторке.");
+            } else {
+                status.setText("Включены оба режима: панель в шторке и плитка быстрых настроек.");
+            }
+        } else {
+            if (!hasNotificationPermission()) {
+                status.setText("Разрешите уведомления, чтобы кнопки появились в шторке.");
+            } else {
+                status.setText("Управление включено. Откройте верхнюю шторку.");
+            }
+        }
+    }
 
     private void addSettingsControls(LinearLayout root) {
+        controlModeButton = button(controlModeLabel());
+        controlModeButton.setOnClickListener(v -> chooseControlMode());
+        root.addView(controlModeButton, params());
+
+        addTileButton = button("Добавить плитку в шторку");
+        addTileButton.setOnClickListener(v -> requestAddTile());
+        LinearLayout.LayoutParams tileBtnParams = params();
+        tileBtnParams.topMargin = dp(4);
+        root.addView(addTileButton, tileBtnParams);
+
+        tileHint = text("Добавьте плитку «Громкость» через редактирование шторки быстрых настроек.",
+                12, 0xFF66717D);
+        tileHint.setPadding(dp(4), dp(2), 0, dp(8));
+        root.addView(tileHint, params());
+        updateTileControlsVisibility();
+
         CheckBox extended = new CheckBox(this);
         extended.setText("Расширенная панель");
         extended.setChecked(getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE)
@@ -332,7 +379,8 @@ public final class MainActivity extends Activity {
         extended.setOnCheckedChangeListener((button, checked) -> {
             getSharedPreferences(NotificationController.PREFS, MODE_PRIVATE).edit()
                     .putBoolean(NotificationController.PREF_EXPANDED_PANEL, checked).apply();
-            NotificationController.show(this);
+            NotificationController.syncNotification(this);
+            NotificationController.requestTileUpdate(this);
         });
         root.addView(extended, params());
 
@@ -367,6 +415,77 @@ public final class MainActivity extends Activity {
         root.addView(iconColorButton, iconParams);
 
         updateColorLabels();
+    }
+
+    private String controlModeLabel() {
+        String mode = NotificationController.getControlMode(this);
+        if (NotificationController.MODE_TILE.equals(mode)) {
+            return "Режим: Плитка быстрых настроек";
+        }
+        if (NotificationController.MODE_BOTH.equals(mode)) {
+            return "Режим: Оба варианта (тест)";
+        }
+        return "Режим: Панель в шторке уведомлений";
+    }
+
+    private void chooseControlMode() {
+        String[] labels = {
+                "Панель в шторке уведомлений",
+                "Плитка быстрых настроек",
+                "Оба варианта (для сравнения)"
+        };
+        String[] values = {
+                NotificationController.MODE_NOTIFICATION,
+                NotificationController.MODE_TILE,
+                NotificationController.MODE_BOTH
+        };
+        String current = NotificationController.getControlMode(this);
+        int selected = NotificationController.MODE_TILE.equals(current) ? 1
+                : (NotificationController.MODE_BOTH.equals(current) ? 2 : 0);
+        new AlertDialog.Builder(this)
+                .setTitle("Режим управления громкостью")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    NotificationController.setControlMode(this, values[which]);
+                    controlModeButton.setText(controlModeLabel());
+                    updateTileControlsVisibility();
+                    refreshStatusText();
+                    if (NotificationController.usesNotification(this) && !hasNotificationPermission()) {
+                        requestNotificationPermission();
+                    }
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void updateTileControlsVisibility() {
+        boolean showTile = NotificationController.usesTile(this);
+        if (addTileButton != null) {
+            addTileButton.setVisibility(showTile && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? View.VISIBLE : View.GONE);
+        }
+        if (tileHint != null) {
+            tileHint.setVisibility(showTile ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void requestAddTile() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        StatusBarManager sbm = getSystemService(StatusBarManager.class);
+        if (sbm == null) return;
+        sbm.requestAddTileService(
+                new ComponentName(this, VolumeTileService.class),
+                getString(R.string.tile_label),
+                Icon.createWithResource(this, R.drawable.ic_volume_notification),
+                getMainExecutor(),
+                result -> {
+                    if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
+                        Toast.makeText(this, "Плитка «Громкость» добавлена.", Toast.LENGTH_SHORT).show();
+                        NotificationController.requestTileUpdate(this);
+                    } else if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                        Toast.makeText(this, "Плитка «Громкость» уже добавлена в шторку.", Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 
     private String themeLabel() {

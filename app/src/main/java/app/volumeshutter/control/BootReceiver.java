@@ -19,10 +19,13 @@ public final class BootReceiver extends BroadcastReceiver {
         if (boot && !context.getSharedPreferences(NotificationController.PREFS, Context.MODE_PRIVATE)
                 .getBoolean(NotificationController.PREF_AUTO_START, true)) return;
         if (!NotificationController.isEnabled(context)) return;
+        NotificationController.requestTileUpdate(context);
+        if (!NotificationController.usesNotification(context)) return;
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return;
 
+        NotificationController.createNotificationChannel(context);
         NotificationController.show(context);
     }
 }
